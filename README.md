@@ -1,117 +1,77 @@
-![CI](https://github.com/KeshavMalani/Cpp-Stock-Exchange-Simulator/actions/workflows/tests.yml/badge.svg)
+# Stock Exchange Simulator
 
-# 🚀 High-Performance Stock Exchange in C++
+A stock exchange simulator built in C++ that handles buy/sell order matching.
 
-A **production-grade, low-latency stock exchange** built from scratch in modern C++ that processes **10,000+ trades per second**. This project demonstrates advanced system design, data structures, and algorithmic optimization techniques used in real-world financial trading systems like NASDAQ and the LMAX Disruptor.
+## What it does
 
-## 📋 Table of Contents
-- [Project Overview](#-project-overview)
-- [Key Features](#-key-features)
-- [Technical Architecture](#-technical-architecture)
-- [Data Structures & Algorithms](#-data-structures--algorithms-used)
-- [Performance Optimizations](#-performance-optimizations)
-- [Quick Start](#-quick-start)
-- [Trading Protocol](#-trading-protocol)
-- [Testing](#-testing)
-- [System Requirements](#-system-requirements)
+- Accepts orders from clients over TCP/WebSocket
+- Matches buy and sell orders when prices agree
+- Uses price-time priority (better prices first, then earliest orders)
+- Sends notifications when trades execute
+- Handles 30+ simultaneous client connections
 
----
+## Architecture
 
-## 🎯 Project Overview
+Built with three separate processes:
+- **Gateway**: Handles network connections and I/O
+- **Order Engine**: Matches orders and manages the order book  
+- **Market Data**: Sends price updates to clients
 
-This is a **personal project** showcasing my expertise in:
-- **Low-latency systems programming** in C++20
-- **Advanced data structures** (hash maps, linked lists, ring buffers, object pools)
-- **Concurrent programming** with lock-free algorithms
-- **Network programming** (TCP/IP, SSL/TLS, WebSocket)
-- **Financial systems** understanding (order matching, price-time priority)
-- **Memory management** (memory-mapped files, custom allocators)
+Processes communicate using ring buffers for fast message passing.
 
-Inspired by production systems like [NASDAQ's ITCH](https://martinfowler.com/articles/lmax.html) and [LMAX Disruptor](https://lmax-exchange.github.io/disruptor/), this exchange implements industry-standard matching algorithms and optimization techniques.
+## Technical Details
 
+**Data Structures:**
+- Hash maps for quick order lookups
+- Linked lists for order queues at each price level
+- Ring buffers for inter-process communication
+- Memory pools for fast allocation
 
-### What Does a Stock Exchange Do?
+**Key Features:**
+- Multi-process design (gateway, matching engine, market data)
+- Lock-free communication between processes
+- Binary protocol for minimal overhead
+- SSL/TLS support for secure connections
 
-A stock exchange is a **matching engine** that:
-1. Accepts buy/sell orders from traders
-2. Stores orders in an **order book** organized by price and time
-3. Matches buyers with sellers when prices cross
-4. Notifies participants when trades execute
+## How to Run
 
-When you use apps like Robinhood to buy GameStop stock, your order goes to exchanges like NASDAQ. The exchange finds someone willing to sell at your price, executes the trade, and notifies both parties. This project implements that core functionality with microsecond-level latency.
-
----
-
-## ✨ Key Features
-
-### Trading Capabilities
-- ✅ **Limit orders** with price-time priority matching
-- ✅ **Real-time order matching** with configurable spread crossing
-- ✅ **Concurrent client support** (up to 30 simultaneous connections)
-- ✅ **WebSocket support** for browser-based trading clients
-- ✅ **Binary protocol** for minimal network overhead
-- ✅ **Market data distribution** (L1: best bid/ask updates)
-
-### Technical Features
-- ✅ **Multi-process architecture** with lock-free communication
-- ✅ **SSL/TLS encryption** for secure connections
-- ✅ **Memory-mapped persistence** for crash recovery
-- ✅ **Comprehensive test suite** with Catch2
-- ✅ **Docker containerization** for easy deployment
-- ✅ **CI/CD pipeline** with automated testing
-
----
-
-## 🏗️ Technical Architecture
-
-### System Components
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                     STOCK EXCHANGE                          │
-├─────────────────┬─────────────────────┬─────────────────────┤
-│  Gateway        │  Order Engine       │  Market Data        │
-│  Process        │  Process            │  Process            │
-├─────────────────┼─────────────────────┼─────────────────────┤
-│ • TCP/SSL/TLS   │ • Order Book        │ • L1 Data Feed      │
-│ • WebSocket     │ • Matching Engine   │ • Best Bid/Ask      │
-│ • Binary Parser │ • Event Store       │ • Volume Updates    │
-│ • 30 Clients    │ • Price Levels      │ • Real-time Push    │
-└─────────────────┴─────────────────────┴─────────────────────┘
-         ↓                   ↓                     ↓
-┌─────────────────────────────────────────────────────────────┐
-│         Lock-Free Ring Buffers (Memory-Mapped)              │
-│              Zero-Copy Inter-Process Communication          │
-└─────────────────────────────────────────────────────────────┘
+Using Docker:
+```bash
+docker compose up
 ```
 
-### Process Isolation Strategy
+Or build from source:
+```bash
+brew install cmake openssl libsodium spdlog
+mkdir build && cd build
+cmake ..
+make
+./main
+```
 
-**Why Multi-Process?**
-- **Gateway Process**: Handles network I/O without blocking matching
-- **Order Engine Process**: Pure computational work, no I/O delays
-- **Market Data Process**: Independent data distribution
+Test with the Python client:
+```bash
+cd scripts
+python3 python_client.py
+```
 
-**Benefits:**
-- Crash isolation (one process failure doesn't bring down others)
-- CPU core utilization (true parallelism)
-- Independent scaling of I/O vs compute
+## Project Structure
 
----
+```
+src/
+├── gateway/          # Network I/O and client connections
+├── order_book/       # Order matching logic
+├── eventstore/       # Order persistence
+└── util/             # Data structures (rings, lists, pools)
+```
 
-## 🧮 Data Structures & Algorithms Used
+## Author
 
-This project extensively demonstrates practical application of computer science fundamentals:
+Keshav Malani
 
-### 1. **Hash Maps** - O(1) Order & Price Lookup
+## License
 
-**Implementation:** Custom hash map with FNV-1a hashing + linear probing
-**Location:** `src/util/hash_map.h`, STL `unordered_map` usage throughout
-
-**Use Cases:**
-```cpp
-// Order lookup by ID - O(1)
-unordered_map<SEQUENCE_ID, Node<Order*>*> orderMap;
+MIT
 Order* order = orderMap[order_id];  // Instant retrieval
 
 // Price level lookup - O(1)  
@@ -617,19 +577,6 @@ stock-exchange/
 - **No market orders:** Only limit orders supported
 - **Linear price scanning:** Could use BST/heap for sparse books
 
-### Planned Enhancements
-- [ ] **Order cancellation** support
-- [ ] **Market orders** (execute at any price)
-- [ ] **Order book persistence** across restarts
-- [ ] **User authentication** with libsodium
-- [ ] **Account balances** and position tracking
-- [ ] **Multi-symbol support** (multiple order books)
-- [ ] **L2 market data** (full depth of book)
-- [ ] **Historical trade data** storage
-- [ ] **REST API** for account management
-- [ ] **Risk controls** (position limits, circuit breakers)
-- [ ] **Performance metrics** dashboard
-- [ ] **Replay functionality** for testing strategies
 
 ---
 
